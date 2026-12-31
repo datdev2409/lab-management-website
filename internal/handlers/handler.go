@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/datdev2409/lab-admin-go/internal/storage"
-	"github.com/go-chi/chi"
+	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"go.uber.org/zap"
 )

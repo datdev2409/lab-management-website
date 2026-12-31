@@ -7,7 +7,7 @@ import (
 
 	"github.com/datdev2409/lab-admin-go/internal/models"
 	"github.com/datdev2409/lab-admin-go/internal/templates/pages"
-	"github.com/go-chi/chi"
+	"github.com/go-chi/chi/v5"
 )
 
 func (h *Handler) HandleDoctorPage(w http.ResponseWriter, r *http.Request) error {

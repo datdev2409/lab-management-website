@@ -1,4 +1,4 @@
-FROM golang:1.25.10-alpine3.23 AS builder
+FROM golang:1.27.5-alpine3.25 AS builder
 
 WORKDIR /app
 
@@ -6,7 +6,7 @@ COPY go.mod go.sum ./
 RUN go mod download
 
 # Install templ
-RUN go install github.com/a-h/templ/cmd/templ@latest
+RUN go install github.com/a-h/templ/cmd/templ@v0.3.1020
 
 COPY . .
 
