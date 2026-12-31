@@ -80,6 +80,11 @@ func MongoGetByIdsOrdered[T IDGetter](ctx context.Context, col *mongo.Collection
 }
 
 func MongoList[T interface{}](ctx context.Context, col *mongo.Collection, filter interface{}, opts models.GenericQueryOptions) ([]*T, *models.PaginationResponse, error) {
+	count, err := col.CountDocuments(ctx, filter)
+	if err != nil {
+		return nil, nil, err
+	}
+
 	findOpts := BuildMongoSortAndPaginationOptions(opts)
 	cursor, err := col.Find(ctx, filter, findOpts)
 	if err != nil {
@@ -87,12 +92,7 @@ func MongoList[T interface{}](ctx context.Context, col *mongo.Collection, filter
 	}
 	defer cursor.Close(ctx)
 
-	count, err := col.CountDocuments(ctx, filter)
-	if err != nil {
-		return nil, nil, err
-	}
-
-	pagniation := &models.PaginationResponse{
+	pagination := &models.PaginationResponse{
 		Total:     int(count),
 		Page:      opts.Page,
 		PageSize:  opts.PageSize,
@@ -101,9 +101,9 @@ func MongoList[T interface{}](ctx context.Context, col *mongo.Collection, filter
 
 	var results []*T
 	if err = cursor.All(ctx, &results); err != nil {
-		return nil, pagniation, err
+		return nil, pagination, err
 	}
-	return results, pagniation, nil
+	return results, pagination, nil
 }
 
 func MongoUpdateById[T interface{}](ctx context.Context, col *mongo.Collection, id string, update interface{}) error {

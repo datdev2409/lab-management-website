@@ -2,9 +2,14 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log"
+	"net"
 	"net/http"
 	"os"
+	"os/signal"
+	"syscall"
+	"time"
 	_ "time/tzdata"
 
 	"github.com/datdev2409/lab-admin-go/internal/db"
@@ -36,9 +41,37 @@ func (app *Application) Init(config *Config, handler http.Handler) {
 	app.Handler = handler
 }
 
-func (app *Application) Start() error {
-	err := http.ListenAndServe(":"+app.Config.Port, app.Handler)
-	return err
+func (app *Application) Start(ctx context.Context) error {
+	server := &http.Server{Addr: ":" + app.Config.Port, Handler: app.Handler}
+	listener, err := net.Listen("tcp", server.Addr)
+	if err != nil {
+		return err
+	}
+	defer listener.Close()
+	return serve(ctx, server, listener)
+}
+
+func serve(ctx context.Context, server *http.Server, listener net.Listener) error {
+	serveErr := make(chan error, 1)
+	go func() {
+		serveErr <- server.Serve(listener)
+	}()
+
+	select {
+	case err := <-serveErr:
+		if errors.Is(err, http.ErrServerClosed) {
+			return nil
+		}
+		return err
+	case <-ctx.Done():
+		// Leave time to disconnect MongoDB within Cloud Run's 10-second window.
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := server.Shutdown(shutdownCtx); err != nil {
+			return errors.Join(err, server.Close())
+		}
+		return nil
+	}
 }
 
 func GetEnv(key, defaultValue string) string {
@@ -49,6 +82,9 @@ func GetEnv(key, defaultValue string) string {
 }
 
 func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
 	err := godotenv.Load(".env")
 	if err != nil {
 		log.Println("No .env file found")
@@ -69,10 +105,11 @@ func main() {
 	}
 
 	// Init storage
-	log.Info("DB Addr: " + config.DB.Addr)
 	mongoClient := db.NewMongoClient(config.DB.Addr)
 	defer func() {
-		if err := mongoClient.Disconnect(context.TODO()); err != nil {
+		disconnectCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		if err := mongoClient.Disconnect(disconnectCtx); err != nil {
 			log.Error("Mongo disconnect error", zap.Error(err))
 		}
 	}()
@@ -83,7 +120,7 @@ func main() {
 	app.Init(config, handler.Router)
 
 	log.Info("Server is running", zap.String("port", app.Config.Port))
-	err = app.Start()
+	err = app.Start(ctx)
 	if err != nil {
 		log.Error("Server error", zap.Error(err))
 	}
