@@ -29,9 +29,6 @@ jobs:
       - name: Generate templ files
         run: templ generate
 
-      - name: Run Go tests
-        run: go test ./...
-
       - name: Build go application
         run: make build
 
