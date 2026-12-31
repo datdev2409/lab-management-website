@@ -6,7 +6,7 @@ COPY go.mod go.sum ./
 RUN go mod download
 
 # Install templ
-RUN go install github.com/a-h/templ/cmd/templ@latest
+RUN go install github.com/a-h/templ/cmd/templ@v0.3.1020
 
 COPY . .
 

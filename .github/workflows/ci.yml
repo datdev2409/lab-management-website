@@ -24,10 +24,13 @@ jobs:
         run: go mod download
 
       - name: Install templ
-        run: go install github.com/a-h/templ/cmd/templ@latest
+        run: go install github.com/a-h/templ/cmd/templ@v0.3.1020
 
       - name: Generate templ files
         run: templ generate
+
+      - name: Run Go tests
+        run: go test ./...
 
       - name: Build go application
         run: make build

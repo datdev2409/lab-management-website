@@ -36,21 +36,25 @@ func TestServeDrainsActiveRequestOnShutdown(t *testing.T) {
 
 	client := &http.Client{Timeout: 5 * time.Second}
 	defer client.CloseIdleConnections()
-	response := make(chan int, 1)
+	type requestResult struct {
+		status int
+		err    error
+	}
+	response := make(chan requestResult, 1)
 	go func() {
 		resp, err := client.Get("http://" + listener.Addr().String())
 		if err != nil {
-			response <- 0
+			response <- requestResult{err: err}
 			return
 		}
 		defer resp.Body.Close()
-		response <- resp.StatusCode
+		response <- requestResult{status: resp.StatusCode}
 	}()
 
 	select {
 	case <-requestStarted:
-	case status := <-response:
-		t.Fatalf("request completed before reaching handler, status %d", status)
+	case result := <-response:
+		t.Fatalf("request completed before reaching handler, status %d, error %v", result.status, result.err)
 	}
 	cancel()
 	select {
@@ -66,8 +70,12 @@ func TestServeDrainsActiveRequestOnShutdown(t *testing.T) {
 	default:
 	}
 	close(finishRequest)
-	if status := <-response; status != http.StatusNoContent {
-		t.Fatalf("active request returned status %d, want %d", status, http.StatusNoContent)
+	result := <-response
+	if result.err != nil {
+		t.Fatalf("active request failed during shutdown: %v", result.err)
+	}
+	if result.status != http.StatusNoContent {
+		t.Fatalf("active request returned status %d, want %d", result.status, http.StatusNoContent)
 	}
 	if err := <-serveDone; err != nil {
 		t.Fatal(err)
